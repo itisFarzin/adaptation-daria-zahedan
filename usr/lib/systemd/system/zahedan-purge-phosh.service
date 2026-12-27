@@ -1,0 +1,13 @@
+[Unit]
+Description=Purge Phosh/phoc after Plasma Mobile install (zahedan)
+After=local-fs.target zahedan-firstboot-debs.service
+Before=ssh.service sshd.service graphical.target
+ConditionPathExists=/usr/bin/phosh
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'DEBIAN_FRONTEND=noninteractive apt-get purge -y phosh phoc droidian-phosh-full 2>&1 | tail -5; systemctl daemon-reload || true; [ -f /var/lib/zahedan-firstboot-done ] && touch /var/lib/zahedan-phosh-purged' >> /var/log/zahedan-purge-phosh.log 2>&1
+
+[Install]
+WantedBy=multi-user.target

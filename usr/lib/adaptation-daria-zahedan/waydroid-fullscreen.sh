@@ -4,13 +4,14 @@
 # Waydroid's HWC sizes the Android display as:
 #   waydroid.display_width/height = persist.waydroid.width/height * display_scale
 # With persist.waydroid.width=360, persist.waydroid.height=800 and the
-# pristine phosh package's phoc.ini [output:HWCOMPOSER-1] scale=3, a fresh
-# session calibrates to 1080x2400 (ro.sf.lcd_density=477).
+# compositor output scale=3, a fresh session calibrates to 1080x2400
+# (ro.sf.lcd_density=477).
 #
-# After a phosh restart, the old Waydroid session can remain tracked by the
-# root container service, causing "RuntimeError: Already tracking a session".
-# This helper cleanly stops that stale session and relaunches show-full-ui as
-# the desktop user without touching vendor.img, the GPU overlay, or phoc.ini.
+# After a Plasma/session restart, the old Waydroid session can remain
+# tracked by the root container service, causing "RuntimeError: Already
+# tracking a session". This helper cleanly stops that stale session and
+# relaunches show-full-ui as the desktop user without touching
+# vendor.img or the GPU overlay.
 
 set -u
 
@@ -49,15 +50,17 @@ DBUS_ADDR="unix:path=$XDG_RUNTIME_DIR/bus"
 PULSE_PATH="$XDG_RUNTIME_DIR/pulse"
 RUNUSER=$(command -v runuser || echo /usr/sbin/runuser)
 
-# Dynamically match Phosh's current scale (falling back to /etc/phosh/phoc.ini or 2.5).
-detect_phosh_scale() {
-    sc=$(run_as_user timeout 4 gdbus call --session \
-        --dest org.gnome.Mutter.DisplayConfig \
-        --object-path /org/gnome/Mutter/DisplayConfig \
-        --method org.gnome.Mutter.DisplayConfig.GetCurrentState 2>/dev/null \
-        | python3 -c 'import re,sys; m=re.search(r"\[\(\s*-?\d+\s*,\s*-?\d+\s*,\s*([0-9]+(?:\.[0-9]+)?)\s*,\s*uint32", sys.stdin.read()); print(m.group(1) if m else "")' 2>/dev/null)
-    if [ -z "$sc" ] && [ -f /etc/phosh/phoc.ini ]; then
-        sc=$(awk '/^\[output:HWCOMPOSER-1\]/{f=1;next} /^\[/{f=0} f && /^scale *=/{print $3;exit}' /etc/phosh/phoc.ini)
+# Match the compositor scale: Wayfire (Plasma Mobile) wayfire.ini first,
+# falling back to kscreen-doctor, else 2.5.
+detect_compositor_scale() {
+    sc=""
+    for cfg in "$HOME/.config/plasma-mobile-wf/wayfire.ini" /home/droidian/.config/plasma-mobile-wf/wayfire.ini; do
+        [ -f "$cfg" ] || continue
+        sc=$(awk '/^\[output\]/{f=1;next} /^\[/{f=0} f && /^scale *=/{print $3;exit}' "$cfg")
+        [ -n "$sc" ] && break
+    done
+    if [ -z "$sc" ] && command -v kscreen-doctor >/dev/null 2>&1; then
+        sc=$(run_as_user timeout 4 kscreen-doctor -o 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)?' | head -n1)
     fi
     [ -n "$sc" ] || sc=2.5
     eval "$(python3 - "$sc" "$EXPECTED_WIDTH" "$EXPECTED_HEIGHT" <<'PY'
@@ -72,7 +75,7 @@ print(f"EXPECTED_SCALE={s:.6f}")
 PY
 )"
 }
-detect_phosh_scale
+detect_compositor_scale
 
 log() {
     printf 'waydroid-fullscreen: %s\n' "$*" >&2
@@ -274,7 +277,7 @@ if ! verify_display; then
     log "display not calibrated after first relaunch; retrying once"
     do_relaunch || exit 1
     if ! verify_display; then
-        log "Waydroid display is still not 1080x2400; check phoc.ini HWCOMPOSER-1 scale=3 and persistent props"
+        log "Waydroid display is still not 1080x2400; check compositor output scale (wayfire.ini) and persistent props"
         show_summary >&2
         exit 1
     fi

@@ -24,4 +24,4 @@ Depends: ${misc:Depends},
 Description: Daria Bond I (zahedan) & Volla Phone Quintus (algiz) adaptation configs
  Device-specific configs for MT6877 Halium 16 / Linux 6.6.138 (gbinder,
  AIDL oFono, modules-load order, modprobe blacklists, bluebinder vhci,
- udev rules, Phosh scale persistence & notch quirk, Waydroid display helper).
+ udev rules, Plasma Mobile session, Waydroid display helper).

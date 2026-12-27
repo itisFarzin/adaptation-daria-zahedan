@@ -1,7 +1,7 @@
 [Unit]
 Description=Stage Android 16 APEX libs and firmware for host audio and connectivity
 After=lxc@android.service
-Before=android_boot_completed.service phosh.service bluebinder.service ofono.service
+Before=android_boot_completed.service plasma-mobile.service bluebinder.service ofono.service
 
 [Service]
 Type=oneshot
